@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: deep-space-pawn-stock
+    name: quantpulse-tw-stock-ai
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
@@ -10,9 +10,9 @@ services:
         value: 3.12.5
       - key: ALLOW_LOCAL_PIN_SYNC
         value: "false"
-      - key: GEMINI_API_KEY
-        sync: false
       - key: GROQ_API_KEY
         sync: false
-      - key: FINMIND_TOKEN
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GEMINI_API_KEY
         sync: false

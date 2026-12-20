@@ -1,26 +1,29 @@
-# DEEP-SPACE PAWN // 深空當鋪台股 AI 鑑定與預測終端
+# QUANTPULSE // 台股 AI 量化分析與預測終端
 
-一套以賽博龐克遊戲《深空當鋪》暗黑工業終端為視覺靈感、專為台灣股市打造的 **AI 量化鑑定與預測系統**。
+一套結合**暗黑工業賽博終端視覺**、**台股多維量化評級**、**機器學習短期預測**與 **Groq AI 智能問答**的台灣股市分析系統。
 
 ---
 
 ## 核心功能亮點
 
-1. **每日 08:30 盤前國際大事電報**
-   * 自動彙整隔夜美股（費城半導體、那斯達克、道瓊、台積電 ADR、美元台幣）與最新台灣財經新聞（Google News RSS）。
-   * 內建「盤前情緒溫度計」與 AI／量化盤前主軸摘要，支援排程自動更新與手動即時刷新。
-2. **台灣熱搜前 8 名股票分析牆**
-   * 結合全市場成交金額排行、新聞提及熱度與指標股，首頁點擊卡片即可秒進深度鑑定台。
-3. **三層個股鑑定與預測引擎（輸入代碼／中文名直接分析）**
-   * **當鋪估價模型**：結合近 5 年平均現金股利殖利率法與本益比區間法，畫出「便宜價／合理價／昂貴價」光譜儀表條。
-   * **五維體質評級（S/A/B/C/D 落印印章＋雷達圖）**：從「配息力、獲利力、估值面、三大法人籌碼面、趨勢動能」五大面向綜合打分。
-   * **機器學習短期走勢預測**：使用 `Ridge + GradientBoosting` 多步時間序列集成模型預測未來 10 個交易日區間（含 80% 信心上下界），並於近期樣本外回測計算真實 5 日方向勝率與 MAE%。
-   * **AI 鑑定師綜合總評**：支援免費 **Gemini API**（自動備援 Groq API；未填 Key 亦可透過內建量化報告引擎 100% 正常運作），當日同股快取零浪費。
-4. **獨立「全市場淘金篩選器」排行榜**
-   * 透過臺灣證交所（TWSE）與櫃買中心（TPEX）官方 OpenAPI 一次同步全台 2,300+ 檔上市櫃股票，提供「高殖利率便宜榜、低本益比潛力榜、低淨值比撿漏榜、爆量人氣熱度榜」與多條件篩選排序。
-5. **釘選專區（分析頁右上角 📌 釘選 → 首頁左側長條展示）**
-   * **本機模式**：釘選同時存入瀏覽器與 `data/pinned_default.json`，關閉後直接上傳 GitHub 即可成為網站預設展示名單。
-   * **雲端模式**：每位使用者可於自己瀏覽器獨立存檔，並提供一鍵「匯出／匯入 JSON 存檔」。
+1. **交易日 08:30–14:00 每整點情報電報（六大主題）**
+   * 自動彙整隔夜美股（加權、費城半導體、那斯達克、道瓊、台積電 ADR、美元台幣）與六大主題財經新聞（大盤／半導體AI／總經利率／政策地緣／籌碼財報／傳產題材，自動排除社群雜訊）。
+   * 內建「盤前情緒溫度計」、利多／利空標籤與分類篩選按鈕，並支援手動即時刷新。
+2. **台灣熱搜前 8 名多榜單分析牆（支援即時刷新）**
+   * 內建 4 大切換分頁：**🔥 綜合熱搜**、**🚀 強勢爆量**、**⚠️ 震盪警戒**、**💰 高息焦點**。
+   * 附更新時間戳與「⟳ 即時刷新榜單」按鈕（直接重抓官方報價，**0 次 LLM API 消耗**）。
+3. **三層個股分析與預測引擎（頂部掃描框輸入代碼／名稱直達）**
+   * **雙模型估價引擎**：結合近 5 年平均現金股利殖利率法與 TTM 本益比區間法，畫出「便宜折價／合理區間／偏貴警戒」光譜儀表條。
+   * **五維體質評級（S/A/B/C/D 印章＋雷達圖）**：從「配息力、獲利力、估值面、三大法人籌碼面、趨勢動能」五大面向綜合打分。
+   * **機器學習短期走勢預測**：使用 `Ridge + GradientBoosting` 多步時間序列集成模型預測未來 10 個交易日區間（含 80% 信心上下界）與樣本外 5 日方向勝率。
+   * **AI 量化分析總評**：優先使用免費高速 **Groq API**（自動備援 Gemini API；未填 Key 亦可透過內建量化報告引擎 100% 正常運作）。
+4. **獨立「🏆 全市場淘金篩選器」排行榜**
+   * 一次同步全台 2,300+ 檔上市櫃股票（TWSE / TPEX 官方 OpenAPI），提供高殖利率、低本益比、低淨值比折價、爆量熱度等主題榜與多條件自訂篩選排序。
+5. **🤖 AI 智能問答與走勢預測專區（Groq 驅動）**
+   * 位於「首頁總覽」「全市場淘金榜」旁的獨立問答專區。
+   * 只要提問中有提到**台股代碼或公司名稱**（最多一次 3 檔），會**先跳出完整的「鑑定標的卡」**（含評級、便宜／合理／昂貴價、5 年股利/EPS、ML 未來 10 日預測與勝率），再由 AI 結合精算數據回答預測、比較與風險問題！
+6. **釘選專區（分析頁右上角 📌 釘選 → 首頁左側長條展示）**
+   * 支援瀏覽器獨立存檔、匯出／匯入 JSON 備份，以及本機模式同步 `data/pinned_default.json`。
 
 ---
 
@@ -30,7 +33,7 @@
    ```powershell
    python -m pip install -r requirements.txt
    ```
-2. （選填）複製 `.env.example` 為 `.env`，若要啟用 Gemini AI 總評填入免費申請的 `GEMINI_API_KEY`（不填也能完整執行網站與數據分析！）。
+2. （選填）複製 `.env.example` 為 `.env`，填入免費申請的 `GROQ_API_KEY`（不填也能完整執行網站與數據分析！）。
 3. 雙擊 **`start.bat`**，或在終端機執行：
    ```powershell
    python run.py
@@ -41,19 +44,12 @@
 
 ## 免費雲端部署指南（GitHub + Render.com）
 
-1. 將本專案所有檔案上傳到你的 **GitHub Public Repository**（`.gitignore` 會自動排除 `.env` 與暫存檔）。
-2. 前往 [Render Dashboard](https://dashboard.render.com/) 用 GitHub 登入（**免費、免綁信用卡**）。
-3. 點擊右上角 **`New +` → `Web Service`**，選擇你的 GitHub Repository：
-   * **Language / Runtime**：選擇 **`Python 3`**（若預設跳成 Docker 也可直接用，兩者皆已配置完成）
-   * **Build Command**（Python 3 模式）：`pip install -r requirements.txt`
-   * **Start Command**（Python 3 模式）：`uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
-   * **Instance Type**：選擇 **`Free`**
-   * **Environment Variables**（環境變數）：
-     * `ALLOW_LOCAL_PIN_SYNC` = `false`
-     * *(選填)* `GEMINI_API_KEY` = 你的免費 Google AI Studio 金鑰
-4. 點擊 **`Create Web Service`**，約 2～3 分鐘即完成上線，取得 `https://你的服務名.onrender.com` 公開網址！
-5. 將該網址貼回 GitHub 頁面右側 **About → Website**，任何人點開網址即可直接使用。
-6. *(選配每日 08:30 自動更新)* 在 GitHub Repository 的 **Settings → Secrets and variables → Actions** 新增 Secret：`APP_URL`（填入你的 Render 網址），`.github/workflows/premarket_refresh.yml` 即會在每個交易日台灣時間 08:30 自動喚醒更新盤前情報。
+1. 將本專案推送至你的 **GitHub Public Repository**（`.gitignore` 會自動排除 `.env` 與 `.db` 快取檔）。
+2. 在 **Render Dashboard** 連接該 Repo（Free 方案、免綁卡），於 **Environment Variables** 設定：
+   * `ALLOW_LOCAL_PIN_SYNC` = `false`
+   * `GROQ_API_KEY` = 你的 Groq 金鑰（在 Render 後台填寫最安全，絕不寫入程式碼）
+   * *(選填)* `GEMINI_API_KEY` = 你的免費 Gemini 備援金鑰
+3. *(選配自動更新)* 在 GitHub Repository 的 **Settings → Secrets and variables → Actions** 新增 `APP_URL`（填入你的 Render 網址），`.github/workflows/premarket_refresh.yml` 將於每個交易日 **08:30 及 09:00–14:00 每整點**自動喚醒更新情報與熱搜榜單。
 
 ---
 

@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
-title DEEP-SPACE PAWN // 深空當鋪台股鑑定終端
+title QUANTPULSE // 台股 AI 量化分析與預測終端
 cd /d "%~dp0"
 
 echo ============================================================
-echo   DEEP-SPACE PAWN // 深空當鋪台股 AI 鑑定預測終端
+echo   QUANTPULSE // 台股 AI 量化分析與預測終端
 echo ============================================================
 echo.
 
