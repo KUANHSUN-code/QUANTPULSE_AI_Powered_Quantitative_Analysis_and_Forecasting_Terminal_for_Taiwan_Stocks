@@ -177,10 +177,10 @@ def compute_dual_model_valuation(
 
     # 若官方 TTM 本益比可用，推算近四季真實 TTM EPS（避免當年度未滿四季被低估）
     ttm_eps = (close / pe) if (close > 0 and pe is not None and pe > 0) else None
-    if ttm_eps and avg_eps and avg_eps > 0 and ttm_eps > avg_eps * 2.5:
+    if ttm_eps and avg_eps and avg_eps > 0 and ttm_eps > avg_eps * 1.8:
         # 防呆：營建／一次性業外認列容易把 TTM EPS 衝到常態數倍，改採保守上限
         base_eps = max(avg_eps, latest_eps or 0.0)
-        effective_eps = round(min(ttm_eps, base_eps * 1.6), 2)
+        effective_eps = round(min(ttm_eps, base_eps * 1.35), 2)
         valuation_notes.append("偵測到 TTM EPS 遠高於 5 年均 EPS（可能含一次性認列），已保守限縮估價基準。")
     else:
         effective_eps = (
