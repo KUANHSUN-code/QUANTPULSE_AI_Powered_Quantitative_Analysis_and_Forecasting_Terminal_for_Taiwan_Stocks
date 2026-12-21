@@ -152,21 +152,6 @@ async function persistPins() {
   renderPinnedList();
   updatePinButtonState();
 
-  // 資料異常／權重校正提示條
-  const warnings = [];
-  if (d.yield_warning) warnings.push(`⚠️ ${d.yield_warning}`);
-  if (d.valuation && d.valuation.valuation_warning) warnings.push(`⚠️ ${d.valuation.valuation_warning}`);
-  if (d.rating && d.rating.data_warning) warnings.push(`ℹ️ ${d.rating.data_warning}`);
-  const warnBar = $("appraisalWarningBar");
-  if (warnBar) {
-    if (warnings.length) {
-      warnBar.innerHTML = warnings.map((w) => `<div>${escapeHtml(w)}</div>`).join("");
-      warnBar.classList.remove("hidden");
-    } else {
-      warnBar.classList.add("hidden");
-    }
-  }
-
   if (state.allowLocalPinSync) {
     try {
       await fetch("/api/pins/sync", {
