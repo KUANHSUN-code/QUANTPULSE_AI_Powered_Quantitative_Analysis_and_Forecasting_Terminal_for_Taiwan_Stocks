@@ -539,11 +539,31 @@ def fetch_stock_bundle(code: str) -> dict[str, Any]:
     if pb is None and yf_info.get("priceToBook"):
         pb = round(float(yf_info["priceToBook"]), 2)
 
-    div_yield = basic.get("dividend_yield") if basic else None
-    if div_yield is None and close_price and close_price > 0 and dividends_5y:
-        latest_cash = dividends_5y[-1]["cash_dividend"]
-        if latest_cash > 0:
-            div_yield = round((latest_cash / close_price) * 100.0, 2)
+    div_yield_raw = basic.get("dividend_yield") if basic else None
+    div_yield = div_yield_raw
+    yield_warning: Optional[str] = None
+    is_par_changed = "*" in str(name)
+
+    # 防呆校正：變更面額股（名稱含 *）或官方 API 誤吐 > 25% 異常高殖利率（如 5314 世紀* 的 154.99%）
+    latest_cash = dividends_5y[-1]["cash_dividend"] if dividends_5y else 0.0
+    if div_yield is not None and (div_yield > 25.0 or (is_par_changed and div_yield > 12.0)):
+        if close_price and close_price > 0 and latest_cash > 0:
+            recalc = round((latest_cash / close_price) * 100.0, 2)
+            if recalc <= 20.0:
+                div_yield = recalc
+                yield_warning = f"官方原始殖利率 {div_yield_raw:.2f}% 異常（變更面額/分割或一次性認列），已改用最新現金股利 {latest_cash:.2f} 元重算。"
+            else:
+                div_yield = None
+                yield_warning = f"官方原始殖利率 {div_yield_raw:.2f}% 異常，暫不採計。"
+        else:
+            div_yield = None
+            yield_warning = f"官方原始殖利率 {div_yield_raw:.2f}% 異常，暫不採計。"
+    elif div_yield is None and close_price and close_price > 0 and latest_cash > 0:
+        recalc = round((latest_cash / close_price) * 100.0, 2)
+        if recalc <= 25.0:
+            div_yield = recalc
+    elif div_yield is not None and div_yield > 20.0:
+        yield_warning = f"目前殖利率達 {div_yield:.2f}%（偏高，可能含一次性處分或建案認列配息，請留意持續性）。"
 
     return {
         "code": clean_code,
@@ -556,6 +576,8 @@ def fetch_stock_bundle(code: str) -> dict[str, Any]:
         "pe": round(float(pe), 2) if pe is not None else None,
         "pb": round(float(pb), 2) if pb is not None else None,
         "dividend_yield": round(float(div_yield), 2) if div_yield is not None else None,
+        "yield_warning": yield_warning,
+        "is_par_changed": is_par_changed,
         "dividends_5y": dividends_5y,
         "financials": financials,
         "chips": chips,

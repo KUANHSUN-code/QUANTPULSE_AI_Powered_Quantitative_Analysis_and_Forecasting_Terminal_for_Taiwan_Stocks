@@ -61,6 +61,7 @@ def _call_groq_messages(
     messages: list[dict[str, str]],
     temperature: float = 0.35,
     max_tokens: int = 950,
+    json_mode: bool = False,
 ) -> Optional[str]:
     if not GROQ_API_KEY:
         return None
@@ -69,12 +70,14 @@ def _call_groq_messages(
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
     }
-    payload = {
+    payload: dict[str, Any] = {
         "model": GROQ_MODEL,
         "temperature": temperature,
         "max_tokens": max_tokens,
         "messages": messages,
     }
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
     try:
         with httpx.Client(timeout=28.0) as client:
             r = client.post(url, headers=headers, json=payload)
@@ -83,34 +86,49 @@ def _call_groq_messages(
                 choices = data.get("choices") or []
                 if choices:
                     return choices[0].get("message", {}).get("content", "").strip()
-    except Exception:
+            print(f"[AI][Groq] HTTP {r.status_code}: {r.text[:240]}")
+            # 若該模型不支援 json_object，自動移除 response_format 再重試一次
+            if json_mode and r.status_code == 400:
+                payload.pop("response_format", None)
+                r2 = client.post(url, headers=headers, json=payload)
+                if r2.status_code == 200:
+                    data = r2.json()
+                    choices = data.get("choices") or []
+                    if choices:
+                        return choices[0].get("message", {}).get("content", "").strip()
+                print(f"[AI][Groq][retry] HTTP {r2.status_code}: {r2.text[:240]}")
+    except Exception as exc:
+        print(f"[AI][Groq] Exception: {exc}")
         return None
     return None
 
 
-def _call_groq(prompt: str, system_prompt: str = "") -> Optional[str]:
+def _call_groq(prompt: str, system_prompt: str = "", json_mode: bool = False) -> Optional[str]:
     sys_msg = system_prompt or "你是 QUANTPULSE 的資深台股量化分析師，只輸出嚴格合法的繁體中文 JSON。"
     return _call_groq_messages(
         [
             {"role": "system", "content": sys_msg},
             {"role": "user", "content": prompt},
-        ]
+        ],
+        json_mode=json_mode,
     )
 
 
 def _call_llm_json(prompt: str) -> tuple[Optional[dict[str, Any]], str]:
     # 優先使用 Groq（使用者在 Render 上配置的主要金鑰），失敗自動備援 Gemini
-    raw = _call_groq(prompt)
+    raw = _call_groq(prompt, json_mode=True)
     if raw:
         parsed = _extract_json_block(raw)
         if parsed:
             return parsed, f"Groq ({GROQ_MODEL})"
+        print(f"[AI][Groq] JSON parse failed: {raw[:200]}")
 
     raw = _call_gemini(prompt)
     if raw:
         parsed = _extract_json_block(raw)
         if parsed:
             return parsed, f"Gemini ({GEMINI_MODEL})"
+        print(f"[AI][Gemini] JSON parse failed: {raw[:200]}")
 
     return None, "Built-in Quant Engine"
 

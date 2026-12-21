@@ -40,6 +40,7 @@ from backend.database import (
 )
 from backend.market_data import fetch_stock_bundle, refresh_market_snapshot
 from backend.news_briefing import (
+    build_verification_summary,
     fetch_stock_news,
     get_live_trending_boards,
     get_or_build_briefing,
@@ -151,6 +152,7 @@ def _enrich_pins(pin_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "dividend_yield": basic["dividend_yield"],
                     "pe": basic["pe"],
                     "grade": grade,
+                    "is_quick": not bool(cached_full and "rating" in cached_full),
                     "badge_color": badge_color,
                     "pinned_at": item.get("pinned_at", ""),
                 }
@@ -210,6 +212,7 @@ def _get_or_build_stock_analysis(code: str, refresh: bool = False) -> dict[str, 
         pe=bundle["pe"],
         dividend_yield=bundle["dividend_yield"],
         technicals=technicals,
+        is_par_changed=bool(bundle.get("is_par_changed")),
     )
     rating = compute_five_dimension_rating(
         close=bundle["close"],
@@ -238,6 +241,8 @@ def _get_or_build_stock_analysis(code: str, refresh: bool = False) -> dict[str, 
         "pe": bundle["pe"],
         "pb": bundle["pb"],
         "dividend_yield": bundle["dividend_yield"],
+        "yield_warning": bundle.get("yield_warning"),
+        "is_par_changed": bool(bundle.get("is_par_changed")),
         "dividends_5y": bundle["dividends_5y"],
         "financials": bundle["financials"],
         "chips": bundle["chips"],
@@ -341,6 +346,11 @@ def api_briefing():
 def api_briefing_refresh():
     refresh_market_snapshot(force=True)
     return get_or_build_briefing(force=True)
+
+
+@app.get("/api/briefing/history")
+def api_briefing_history():
+    return build_verification_summary()
 
 
 @app.get("/api/trending")

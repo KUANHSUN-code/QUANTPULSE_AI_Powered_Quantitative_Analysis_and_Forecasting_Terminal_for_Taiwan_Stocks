@@ -53,16 +53,22 @@ def quick_grade_from_basic(stock: dict[str, Any]) -> dict[str, Any]:
     dy = stock.get("dividend_yield")
     pb = stock.get("pb")
     chg = stock.get("change_pct")
+    name = str(stock.get("name") or "")
+    is_par_changed = "*" in name
 
-    if dy is not None:
-        if dy >= 6.0:
+    if dy is not None and not (is_par_changed and dy > 12.0):
+        if dy > 20.0:
+            score += 6  # 疑似一次性認列或異常高息，保守加分
+        elif dy >= 6.0:
             score += 18
         elif dy >= 4.0:
             score += 13
         elif dy >= 2.0:
             score += 6
     if pe is not None and pe > 0:
-        if 6 <= pe <= 15:
+        if pe < 6:
+            score += 4  # 極低本益比常見於一次性認列或景氣循環高點，保守給分
+        elif pe <= 15:
             score += 15
         elif pe <= 24:
             score += 8
@@ -83,7 +89,7 @@ def quick_grade_from_basic(stock: dict[str, Any]) -> dict[str, Any]:
 
     score = round(_clamp(score, 20, 95), 1)
     meta = _grade_meta(score)
-    return {"quick_score": score, **meta}
+    return {"quick_score": score, "is_quick": True, **meta}
 
 
 def compute_technicals(hist: pd.DataFrame) -> dict[str, Any]:
@@ -156,37 +162,51 @@ def compute_dual_model_valuation(
     pe: Optional[float],
     dividend_yield: Optional[float],
     technicals: dict[str, Any],
+    is_par_changed: bool = False,
 ) -> dict[str, Any]:
     """
     雙模型估價引擎（便宜價 / 合理價 / 昂貴價）：
     - 結合「近 5 年平均現金股利殖利率法」與「本益比估價區間法」，
-      針對高股息存股、成長科技股、ETF 自動調整權重，並透明揭露算法。
+      並對「變更面額股（*）」與「一次性認列暴衝 EPS / 異常高息」加入防呆校正。
     """
     cash_divs = [d["cash_dividend"] for d in dividends_5y if d["cash_dividend"] > 0]
     avg_cash_div = float(np.mean([d["cash_dividend"] for d in dividends_5y])) if dividends_5y else 0.0
     avg_eps = financials.get("avg_eps_5y")
     latest_eps = financials.get("latest_eps")
+    valuation_notes: list[str] = []
+
     # 若官方 TTM 本益比可用，推算近四季真實 TTM EPS（避免當年度未滿四季被低估）
     ttm_eps = (close / pe) if (close > 0 and pe is not None and pe > 0) else None
-    effective_eps = (
-        ttm_eps
-        if (ttm_eps and (latest_eps is None or ttm_eps > latest_eps))
-        else (latest_eps if (latest_eps and latest_eps > 0) else (avg_eps if (avg_eps and avg_eps > 0) else None))
-    )
+    if ttm_eps and avg_eps and avg_eps > 0 and ttm_eps > avg_eps * 2.5:
+        # 防呆：營建／一次性業外認列容易把 TTM EPS 衝到常態數倍，改採保守上限
+        base_eps = max(avg_eps, latest_eps or 0.0)
+        effective_eps = round(min(ttm_eps, base_eps * 1.6), 2)
+        valuation_notes.append("偵測到 TTM EPS 遠高於 5 年均 EPS（可能含一次性認列），已保守限縮估價基準。")
+    else:
+        effective_eps = (
+            ttm_eps
+            if (ttm_eps and (latest_eps is None or ttm_eps > latest_eps))
+            else (latest_eps if (latest_eps and latest_eps > 0) else (avg_eps if (avg_eps and avg_eps > 0) else None))
+        )
 
     is_etf = code.startswith("00")
+    safe_yield = dividend_yield if (dividend_yield is not None and dividend_yield <= 20.0) else None
+    if dividend_yield is not None and dividend_yield > 20.0:
+        valuation_notes.append(f"殖利率 {dividend_yield:.1f}% 偏極端，不採計為高息存股估價權重。")
+    if is_par_changed:
+        valuation_notes.append("變更面額/股票分割標的（*），停用歷史股利法以免拆股前後口徑混淆。")
 
-    # 模型 A：股利殖利率估價（依歷史實際殖利率性格動態調整目標殖利率）
+    # 模型 A：股利殖利率估價（變更面額股 * 不使用歷史股利口徑）
     div_band = None
-    if avg_cash_div > 0:
-        if is_etf or (dividend_yield is not None and dividend_yield >= 3.5):
+    if avg_cash_div > 0 and not is_par_changed:
+        if is_etf or (safe_yield is not None and safe_yield >= 3.5):
             # 存股 / 高息型：6% 便宜、5% 合理、4% 昂貴
             div_cheap = avg_cash_div / 0.06
             div_fair = avg_cash_div / 0.05
             div_exp = avg_cash_div / 0.04
         else:
             # 成長低息股：改以自身殖利率區間對標
-            base_y = max(0.008, min(0.045, (dividend_yield or 2.0) / 100.0))
+            base_y = max(0.008, min(0.045, (safe_yield or 2.0) / 100.0))
             div_cheap = avg_cash_div / (base_y * 1.25)
             div_fair = avg_cash_div / base_y
             div_exp = avg_cash_div / (base_y * 0.78)
@@ -208,10 +228,10 @@ def compute_dual_model_valuation(
 
     # 融合策略
     if div_band and pe_band:
-        if dividend_yield is not None and dividend_yield >= 4.0:
+        if safe_yield is not None and safe_yield >= 4.0:
             w_div, w_pe = 0.65, 0.35
             method_desc = "高息複合估價（65% 五年股利殖利率法 ＋ 35% 本益比區間法）"
-        elif dividend_yield is not None and dividend_yield < 2.2:
+        elif safe_yield is not None and safe_yield < 2.2:
             w_div, w_pe = 0.15, 0.85
             method_desc = "高成長龍頭估價（85% TTM 本益比區間法 ＋ 15% 股利殖利率法）"
         else:
@@ -225,7 +245,7 @@ def compute_dual_model_valuation(
         method_desc = "五年平均現金股利殖利率估價法（6% / 5% / 4% 區間）"
     elif pe_band:
         cheap, fair, expensive = pe_band
-        method_desc = "本益比成長區間估價法"
+        method_desc = "本益比成長區間估價法（已排除舊口徑股利失真）" if is_par_changed else "本益比成長區間估價法"
     else:
         # 最後回退：以年線／季線區間作為技術估價帶
         anchor = technicals.get("ma60") or close or 100.0
@@ -276,6 +296,7 @@ def compute_dual_model_valuation(
         "zone_color": zone_color,
         "method": method_desc,
         "verdict": verdict,
+        "valuation_warning": "；".join(valuation_notes) if valuation_notes else None,
         "avg_cash_dividend_5y": round(avg_cash_div, 2),
         "consecutive_div_years": len(cash_divs),
     }
@@ -427,18 +448,30 @@ def compute_five_dimension_rating(
         f"季線60MA {'站上' if technicals.get('above_ma60') else '跌破'}｜RSI(14) {rsi:.1f}"
     )
 
-    total_score = round(
-        div_score * 0.22
-        + prof_score * 0.24
-        + val_score * 0.22
-        + chip_score * 0.16
-        + tech_score * 0.16,
-        1,
-    )
+    data_warning = None
+    if chips.get("available"):
+        total_score = round(
+            div_score * 0.22
+            + prof_score * 0.24
+            + val_score * 0.22
+            + chip_score * 0.16
+            + tech_score * 0.16,
+            1,
+        )
+    else:
+        # 當外部籌碼 API 暫時缺資料／限速時，按其餘 4 維度正規化計分，避免靜默塞入基準分導致分數亂跳
+        w_sum = 0.22 + 0.24 + 0.22 + 0.16
+        total_score = round(
+            (div_score * 0.22 + prof_score * 0.24 + val_score * 0.22 + tech_score * 0.16) / w_sum,
+            1,
+        )
+        data_warning = "三大法人籌碼資料暫缺（可能為來源限速），已自動以其他 4 維度正規化計分。"
     meta = _grade_meta(total_score)
 
     return {
         "total_score": total_score,
+        "is_quick": False,
+        "data_warning": data_warning,
         **meta,
         "avg_yield_5y": avg_yield_5y,
         "dimensions": [

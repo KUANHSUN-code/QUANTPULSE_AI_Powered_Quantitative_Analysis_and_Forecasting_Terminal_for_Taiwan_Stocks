@@ -1,0 +1,16 @@
+[
+  {
+    "date": "2026-12-21",
+    "sentiment_score": 68,
+    "predicted_dir": "bullish",
+    "predicted_label": "偏多",
+    "mood_label": "BULLISH // 偏多樂觀",
+    "recorded_at": "12/21 11:12",
+    "provider": "Built-in Quant Engine",
+    "actual_open": null,
+    "actual_close": null,
+    "actual_change_pts": null,
+    "actual_change_pct": null,
+    "result": "PENDING"
+  }
+]

@@ -12,6 +12,7 @@ const state = {
   currentStock: null,
   briefingNews: [],
   activeNewsCategory: "all",
+  activeNewsRegion: "all",
   trendingBoards: { hot: [], surge: [], volatile: [], dividend: [] },
   activeTrendingBoard: "hot",
   screenerPreset: "high_yield",
@@ -151,6 +152,21 @@ async function persistPins() {
   renderPinnedList();
   updatePinButtonState();
 
+  // 資料異常／權重校正提示條
+  const warnings = [];
+  if (d.yield_warning) warnings.push(`⚠️ ${d.yield_warning}`);
+  if (d.valuation && d.valuation.valuation_warning) warnings.push(`⚠️ ${d.valuation.valuation_warning}`);
+  if (d.rating && d.rating.data_warning) warnings.push(`ℹ️ ${d.rating.data_warning}`);
+  const warnBar = $("appraisalWarningBar");
+  if (warnBar) {
+    if (warnings.length) {
+      warnBar.innerHTML = warnings.map((w) => `<div>${escapeHtml(w)}</div>`).join("");
+      warnBar.classList.remove("hidden");
+    } else {
+      warnBar.classList.add("hidden");
+    }
+  }
+
   if (state.allowLocalPinSync) {
     try {
       await fetch("/api/pins/sync", {
@@ -185,6 +201,7 @@ async function togglePinStock(stockObj) {
       change: stockObj.change ?? null,
       change_pct: stockObj.change_pct ?? null,
       grade: (stockObj.rating && stockObj.rating.grade) || stockObj.grade || "B",
+      is_quick: stockObj.rating ? false : Boolean(stockObj.is_quick ?? true),
       badge_color: (stockObj.rating && stockObj.rating.badge_color) || stockObj.badge_color || "#00f0ff",
       pinned_at: new Date().toISOString(),
     });
@@ -237,7 +254,10 @@ function renderPinnedList() {
               <span class="pin-price ${cls}">${fmtNum(p.close)}</span>
               <span class="pin-chg ${cls}">${pctStr}</span>
             </div>
-            <span class="grade-mini" style="color:${color}; border-color:${color};">${p.grade || "B"}</span>
+            <span class="grade-badge-wrap">
+              <span class="grade-mini" style="color:${color}; border-color:${color};">${p.grade || "B"}</span>
+              <span class="grade-kind-label">${p.is_quick === false ? "完整" : "初篩"}</span>
+            </span>
           </div>
         </div>
       `;
@@ -352,17 +372,76 @@ function renderBriefing(data) {
     .map((pt) => `<li>${pt}</li>`)
     .join("");
 
+  const win = data.news_window;
+  if ($("newsWindowBadge") && win) {
+    const relaxedTxt = win.relaxed ? "（假期區間內較少，已自動補入近期）" : "";
+    $("newsWindowBadge").textContent = `區間：${win.label} [${win.start_str} ～ ${win.end_str}]${relaxedTxt}`;
+  }
+
   state.briefingNews = data.news || [];
   renderFilteredBriefingNews();
+  renderBriefingVerification(data.verification);
 }
 
 function renderFilteredBriefingNews() {
   const cat = state.activeNewsCategory || "all";
-  const filtered =
-    cat === "all"
-      ? state.briefingNews
-      : state.briefingNews.filter((n) => n.category === cat);
+  const reg = state.activeNewsRegion || "all";
+  const filtered = state.briefingNews.filter((n) => {
+    const okCat = cat === "all" || n.category === cat;
+    const okReg = reg === "all" || n.region === reg;
+    return okCat && okReg;
+  });
   renderNewsCards($("briefingNewsList"), filtered);
+}
+
+function renderBriefingVerification(v) {
+  const tbody = $("verifyTableBody");
+  if (!tbody) return;
+  if (!v) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">尚無驗證紀錄。</td></tr>`;
+    return;
+  }
+  $("verifyWinRate").textContent =
+    v.win_rate_pct !== null && v.win_rate_pct !== undefined
+      ? `方向命中率：${v.win_rate_pct}%`
+      : "命中率：待累積收盤";
+  $("verifyCounts").textContent = `已驗證 ${v.verified_count || 0} 筆（命中 ${v.hit_count || 0} / 失準 ${v.miss_count || 0}）｜待收盤 ${v.pending_count || 0} 筆`;
+  if ($("verifyRuleNote") && v.rule_note) {
+    $("verifyRuleNote").textContent = v.rule_note;
+  }
+
+  const rows = v.records || [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-state">尚無歷史紀錄，系統將自今日起自動累積每日驗證結果。</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((r) => {
+      const pCls = r.predicted_dir === "bullish" ? "text-up" : r.predicted_dir === "bearish" ? "text-down" : "text-cyan";
+      const chgCls = chgClass(r.actual_change_pct);
+      const actualCloseStr = r.actual_close !== null && r.actual_close !== undefined ? Number(r.actual_close).toLocaleString("en-US") : "--";
+      const actualChgStr =
+        r.actual_change_pct !== null && r.actual_change_pct !== undefined
+          ? `${r.actual_change_pct > 0 ? "+" : ""}${r.actual_change_pct.toFixed(2)}%`
+          : "待收盤";
+      let badgeHtml = `<span class="verify-badge verify-pending">⏳ 待收盤</span>`;
+      if (r.result === "HIT") badgeHtml = `<span class="verify-badge verify-hit">✅ 命中</span>`;
+      else if (r.result === "MISS") badgeHtml = `<span class="verify-badge verify-miss">❌ 失準</span>`;
+
+      return `
+        <tr>
+          <td class="mono-dim">${escapeHtml(r.date)}</td>
+          <td class="center" style="font-family:var(--font-mono);font-weight:700;">${r.sentiment_score}</td>
+          <td class="center ${pCls}" style="font-weight:700;">${escapeHtml(r.predicted_label)}</td>
+          <td class="num">${actualCloseStr}</td>
+          <td class="num ${chgCls}">${actualChgStr}</td>
+          <td class="center">${badgeHtml}</td>
+          <td class="center mono-dim">${escapeHtml(r.recorded_at || "--")}</td>
+        </tr>
+      `;
+    })
+    .join("");
 }
 
 async function refreshTrendingLive() {
@@ -401,7 +480,10 @@ function renderNewsCards(container, newsList) {
         <div class="news-title">${n.category_label ? `<span class="cat-tag">${n.category_label}</span>` : ""}${n.title}</div>
         <div class="news-meta">
           <span>${n.source || "財經電報"} · ${n.published || ""}</span>
-          <span class="sent-tag sent-${n.sentiment || "neutral"}">${n.sentiment_label || "中性"}</span>
+          <span class="news-tags-right">
+            ${n.region_label ? `<span class="region-tag region-${n.region || "tw"}">${n.region === "us" ? "🇺🇸" : n.region === "both" ? "🌐" : "🇹🇼"} ${n.region_label}</span>` : ""}
+            <span class="sent-tag sent-${n.sentiment || "neutral"}">${n.sentiment_label || "中性"}</span>
+          </span>
         </div>
       </a>
     `
@@ -430,7 +512,10 @@ function renderTrendingWall(stocks) {
               <div class="trend-rank">HOT #0${s.rank} · 熱度 ${s.heat_score}</div>
               <div class="trend-code-name"><span>${s.code}</span>${s.name}</div>
             </div>
-            <span class="grade-mini" style="color:${color}; border-color:${color};">${s.grade}</span>
+            <span class="grade-badge-wrap">
+              <span class="grade-mini" style="color:${color}; border-color:${color};">${s.grade}</span>
+              <span class="grade-kind-label">初篩</span>
+            </span>
           </div>
           <div class="trend-price-line">
             <span class="trend-price ${cls}">${fmtNum(s.close)}</span>
@@ -573,6 +658,7 @@ async function openAppraisal(code, forceRefresh = false) {
     const pinnedIdx = state.pins.findIndex((p) => p.code === data.code);
     if (pinnedIdx >= 0) {
       state.pins[pinnedIdx].grade = data.rating.grade;
+      state.pins[pinnedIdx].is_quick = false;
       state.pins[pinnedIdx].badge_color = data.rating.badge_color;
       state.pins[pinnedIdx].close = data.close;
       state.pins[pinnedIdx].change = data.change;
@@ -594,6 +680,21 @@ function renderAppraisalPage(d) {
     : "● 即時深度光譜鑑定完成";
 
   updatePinButtonState();
+
+  // 資料異常／權重校正提示條
+  const warnings = [];
+  if (d.yield_warning) warnings.push(`⚠️ ${d.yield_warning}`);
+  if (d.valuation && d.valuation.valuation_warning) warnings.push(`⚠️ ${d.valuation.valuation_warning}`);
+  if (d.rating && d.rating.data_warning) warnings.push(`ℹ️ ${d.rating.data_warning}`);
+  const warnBar = $("appraisalWarningBar");
+  if (warnBar) {
+    if (warnings.length) {
+      warnBar.innerHTML = warnings.map((w) => `<div>${escapeHtml(w)}</div>`).join("");
+      warnBar.classList.remove("hidden");
+    } else {
+      warnBar.classList.add("hidden");
+    }
+  }
 
   // HERO 左側
   $("apCode").textContent = d.code;
@@ -1022,7 +1123,10 @@ async function loadScreener() {
             <td class="num">${fmtNum(s.pb, 2)}</td>
             <td class="num">${fmtLots(s.volume)}</td>
             <td class="center">
-              <span class="grade-mini" style="display:inline-grid;color:${color};border-color:${color};">${s.grade}</span>
+              <span class="grade-badge-wrap">
+                <span class="grade-mini" style="display:inline-grid;color:${color};border-color:${color};">${s.grade}</span>
+                <span class="grade-kind-label">初篩</span>
+              </span>
             </td>
             <td class="center">
               <button class="btn-mini" data-open="${s.code}">鑑定</button>
@@ -1350,6 +1454,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $("refreshBriefingBtn").addEventListener("click", () => loadBriefing(true));
   $("refreshTrendingBtn").addEventListener("click", () => refreshTrendingLive());
+
+  // 新聞影響地區篩選標籤
+  document.querySelectorAll("#newsRegionTabs .mini-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#newsRegionTabs .mini-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.activeNewsRegion = btn.dataset.region;
+      renderFilteredBriefingNews();
+    });
+  });
 
   // 新聞分類篩選標籤
   document.querySelectorAll("#newsCategoryTabs .mini-tab").forEach((btn) => {

@@ -723,6 +723,105 @@ body {
   font-weight: 700;
 }
 
+.news-window-note {
+  display: inline-block;
+  margin-left: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--cyan);
+}
+
+.news-filters-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.news-tags-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.region-tag {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.region-us { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+.region-tw { background: rgba(255, 184, 0, 0.14); color: #fcd34d; border-color: rgba(255, 184, 0, 0.4); }
+.region-both { background: rgba(192, 132, 252, 0.16); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.45); }
+
+.verify-panel {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(0, 240, 255, 0.18);
+}
+.verify-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.verify-title {
+  font-size: 15px;
+  font-weight: 800;
+}
+.verify-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.verify-rule-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.verify-table th, .verify-table td {
+  padding: 8px 9px;
+  font-size: 12.5px;
+}
+.verify-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+}
+.verify-hit { color: var(--down-green); background: rgba(0, 230, 118, 0.12); }
+.verify-miss { color: var(--up-red); background: rgba(255, 59, 92, 0.14); }
+.verify-pending { color: var(--amber); background: rgba(255, 184, 0, 0.1); }
+
+.grade-badge-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.grade-kind-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.appraisal-warning-bar {
+  background: rgba(255, 184, 0, 0.11);
+  border: 1px solid rgba(255, 184, 0, 0.55);
+  border-left: 4px solid var(--amber);
+  color: #fde68a;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
 .cat-tag {
   display: inline-block;
   padding: 1px 6px;

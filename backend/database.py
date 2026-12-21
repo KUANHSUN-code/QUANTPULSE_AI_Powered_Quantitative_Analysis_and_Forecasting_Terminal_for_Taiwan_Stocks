@@ -256,9 +256,12 @@ def query_screener_db(
         where.append("(code LIKE ? OR name LIKE ?)")
         params.extend([kw, kw])
 
-    # 主題預設淘金篩選
+    # 主題預設淘金篩選（高殖利率榜排除 >20% 異常值與 * 變更面額股，避免假高息霸榜）
     if preset == "high_yield":
-        where.append("dividend_yield >= 4.5 AND pe > 0 AND pe <= 22 AND volume >= 200000")
+        where.append(
+            "dividend_yield >= 4.5 AND dividend_yield <= 20.0 "
+            "AND name NOT LIKE '%*%' AND pe > 0 AND pe <= 22 AND volume >= 200000"
+        )
         sort_by = sort_by or "dividend_yield"
     elif preset == "low_pe":
         where.append("pe > 0 AND pe <= 15 AND dividend_yield >= 2.0 AND volume >= 200000")

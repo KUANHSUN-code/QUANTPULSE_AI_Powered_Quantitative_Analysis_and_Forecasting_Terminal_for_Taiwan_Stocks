@@ -134,19 +134,63 @@
 
           <!-- 盤前焦點新聞列表 -->
           <div class="news-strip-header">
-            <span class="label-dim">LATEST DISPATCHES // 最新財經與國際新聞線索</span>
-            <div id="newsCategoryTabs" class="mini-filter-tabs">
-              <button class="mini-tab active" data-cat="all">全部</button>
-              <button class="mini-tab" data-cat="market">大盤</button>
-              <button class="mini-tab" data-cat="semi_ai">半導體AI</button>
-              <button class="mini-tab" data-cat="macro">總經利率</button>
-              <button class="mini-tab" data-cat="policy">政策地緣</button>
-              <button class="mini-tab" data-cat="chips">籌碼財報</button>
-              <button class="mini-tab" data-cat="sectors">傳產題材</button>
+            <div>
+              <span class="label-dim">LATEST DISPATCHES // 最新財經與國際新聞線索</span>
+              <span id="newsWindowBadge" class="news-window-note">時間區間：載入中...</span>
+            </div>
+            <div class="news-filters-wrap">
+              <div id="newsRegionTabs" class="mini-filter-tabs">
+                <button class="mini-tab active" data-region="all">全部地區</button>
+                <button class="mini-tab" data-region="us">🇺🇸 美國</button>
+                <button class="mini-tab" data-region="tw">🇹🇼 台灣</button>
+                <button class="mini-tab" data-region="both">🌐 美台連動</button>
+              </div>
+              <div id="newsCategoryTabs" class="mini-filter-tabs">
+                <button class="mini-tab active" data-cat="all">全部</button>
+                <button class="mini-tab" data-cat="market">大盤</button>
+                <button class="mini-tab" data-cat="semi_ai">半導體AI</button>
+                <button class="mini-tab" data-cat="macro">總經利率</button>
+                <button class="mini-tab" data-cat="policy">政策地緣</button>
+                <button class="mini-tab" data-cat="chips">籌碼財報</button>
+                <button class="mini-tab" data-cat="sectors">傳產題材</button>
+              </div>
             </div>
           </div>
           <div id="briefingNewsList" class="news-grid">
             <div class="empty-state">載入盤前新聞中...</div>
+          </div>
+
+          <!-- 盤前情緒預測 vs. 加權收盤驗證 -->
+          <div class="verify-panel">
+            <div class="verify-head">
+              <div>
+                <span class="panel-tag">FORECAST VERIFICATION // 盤前情緒對帳紀錄</span>
+                <h3 class="verify-title">📊 盤前預測 vs. 加權指數實際收盤驗證</h3>
+              </div>
+              <div class="verify-stats">
+                <span id="verifyWinRate" class="count-chip">命中率：--</span>
+                <span id="verifyCounts" class="mono-dim">已驗證 0 筆 / 待收盤 0 筆</span>
+              </div>
+            </div>
+            <p id="verifyRuleNote" class="verify-rule-note">偏多(≥65)：收盤漲算命中｜偏空(≤40)：收盤跌算命中｜震盪(41–64)：|漲跌幅|≤1.0% 算命中</p>
+            <div class="table-scroll">
+              <table class="cyber-table verify-table">
+                <thead>
+                  <tr>
+                    <th>交易日</th>
+                    <th class="center">盤前分數</th>
+                    <th class="center">盤前預測</th>
+                    <th class="num">加權收盤</th>
+                    <th class="num">實際漲跌</th>
+                    <th class="center">驗證結果</th>
+                    <th class="center">紀錄時間</th>
+                  </tr>
+                </thead>
+                <tbody id="verifyTableBody">
+                  <tr><td colspan="7" class="empty-state">尚無歷史紀錄，系統將自今日起自動累積每日驗證結果。</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -199,6 +243,8 @@
 
     <!-- 鑑定主內容 -->
     <div id="appraisalContent" class="appraisal-content hidden">
+      <!-- 異常資料或權重校正提示條（有警訊時才顯示） -->
+      <div id="appraisalWarningBar" class="appraisal-warning-bar hidden"></div>
       <!-- HERO 鑑定檯面：價格 + 雙模型估價條 + 鑑定大印章 -->
       <section class="cyber-panel hero-appraisal">
         <div class="hero-left">
