@@ -10,6 +10,7 @@ import yfinance as yf
 
 from backend.config import FINMIND_TOKEN, MARKET_SNAPSHOT_TTL
 from backend.database import (
+    get_conn,
     get_market_stock_count,
     get_stock_basic,
     save_market_stocks,
@@ -182,6 +183,12 @@ def refresh_market_snapshot(force: bool = False) -> dict[str, Any]:
             errors.append(f"TPEX_PE:{exc}")
 
     if merged:
+        # 底表入庫前清洗官方異常殖利率（變更面額股 * 或 >25% 的失真口徑值，避免總覽與各榜單出現 154.99%）
+        for row_item in merged.values():
+            raw_dy = row_item.get("dividend_yield")
+            is_star = "*" in str(row_item.get("name") or "")
+            if raw_dy is not None and (raw_dy > 25.0 or (is_star and raw_dy > 12.0)):
+                row_item["dividend_yield"] = None
         save_market_stocks(list(merged.values()))
         return {
             "count": len(merged),
@@ -552,6 +559,15 @@ def fetch_stock_bundle(code: str) -> dict[str, Any]:
             if recalc <= 20.0:
                 div_yield = recalc
                 yield_warning = f"官方原始殖利率 {div_yield_raw:.2f}% 異常（變更面額/分割或一次性認列），已改用最新現金股利 {latest_cash:.2f} 元重算。"
+                # 同步回寫校正後的合理殖利率至底表，讓總覽與淘金榜顯示一致
+                try:
+                    with get_conn() as conn:
+                        conn.execute(
+                            "UPDATE market_stocks SET dividend_yield = ? WHERE code = ?",
+                            (recalc, clean_code),
+                        )
+                except Exception:
+                    pass
             else:
                 div_yield = None
                 yield_warning = f"官方原始殖利率 {div_yield_raw:.2f}% 異常，暫不採計。"
